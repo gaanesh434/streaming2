@@ -1,0 +1,54 @@
+# File Change Streaming Pipeline — Configuration
+#
+# Any value below can be overridden at runtime with an environment variable
+# named FCSP_<SECTION>_<KEY> (uppercase, underscores separating segments).
+#
+# Examples:
+#   FCSP_KAFKA_BOOTSTRAP_SERVERS=broker1:9092,broker2:9092
+#   FCSP_DATABASE_PROD_PASSWORD=supersecret
+
+watcher:
+  watch_path: "./sample_data/sample.txt"   # file to monitor
+  snapshot_dir: "./snapshots"               # persisted baseline for incremental diffing
+  poll_interval_seconds: 0.5               # debounce window after a filesystem event
+  encoding: "utf-8"
+
+kafka:
+  bootstrap_servers: "localhost:9092"
+  topic: "file-change-events"
+  client_id: "file-change-producer"
+  acks: "all"
+  retries: 5
+  linger_ms: 10
+  group_id: "file-change-consumer-group"
+  auto_offset_reset: "earliest"
+
+spark:
+  app_name: "FileChangeStreamProcessor"
+  checkpoint_location: "./checkpoints/file_change_stream"
+  trigger_interval: "5 seconds"
+  max_offsets_per_trigger: 1000
+
+database:
+  # dev — no external dependencies; used by default
+  dev:
+    dialect: "sqlite"
+    path: "./db/file_change_events.db"
+  # prod — Snowflake (or swap dialect to 'jdbc' for Postgres)
+  prod:
+    dialect: "snowflake"
+    account: "your_account.snowflakecomputing.com"
+    user: "your_user"
+    password: "set_via_env:FCSP_DATABASE_PROD_PASSWORD"
+    warehouse: "COMPUTE_WH"
+    database: "STREAMING_DB"
+    schema: "PUBLIC"
+    table: "file_change_events"
+    jdbc_url: "jdbc:postgresql://localhost:5432/streaming_db"
+    jdbc_driver: "org.postgresql.Driver"
+
+logging:
+  level: "INFO"
+  log_dir: "./logs"
+  max_bytes: 5242880   # 5 MB per file
+  backup_count: 5
